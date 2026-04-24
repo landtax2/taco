@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Raining Tacos</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+    }
+    .cyber {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #e6edf3;
+      text-shadow:
+        0 0 6px rgba(240, 180, 41, 0.35),
+        0 0 12px rgba(56, 189, 248, 0.18);
+    }
+    #overlay .panel {
+      max-width: min(440px, 94vw);
+      max-height: min(92dvh, 720px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      margin: 12px;
+      padding: 22px 24px 24px;
+    }
+    #overlay .panel #overlay-title {
+      margin: 0 0 12px;
+    }
+    #overlay .panel #btn-start,
+    #overlay .panel #btn-resume {
+      margin: 0 auto 18px;
+      display: inline-block;
+    }
+    #overlay .panel #btn-resume[hidden] {
+      display: none !important;
+    }
+    #overlay .panel #overlay-text {
+      margin: 0 0 4px;
+      text-align: center;
+    }
+    .overlay-lb {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      text-align: left;
+    }
+    .overlay-lb[hidden] {
+      display: none !important;
+    }
+    .overlay-lb h3 {
+      margin: 0 0 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      line-height: 1.35;
+    }
+    .overlay-lb h4 {
+      margin: 12px 0 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      opacity: 0.92;
+    }
+    .leaderboard {
+      display: grid;
+      grid-template-columns: 28px 1fr 90px;
+      gap: 6px 10px;
+      font-size: 12px;
+    }
+    .leaderboard .rank { opacity: 0.85; }
+    .leaderboard .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .leaderboard .score {
+      text-align: right;
+      color: #f0b429;
+    }
+    .muted { opacity: 0.75; }
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+    }
+    #hud {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 0;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 20px;
+      pointer-events: none;
+      z-index: 2;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+    }
+    #hud .stat {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    #hud .stat span { color: #f0b429; }
+    #hud .stat.buff { color: #7ee787; }
+    #hud .stat.buff span { color: #aff5b4; }
+    .dual-timer-row {
+      flex-basis: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(360px, 92vw);
+      margin-top: 2px;
+    }
+    .dual-timer-row[hidden] { display: none !important; }
+    .dual-timer-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #7dd3fc;
+      min-width: 4.5em;
+      flex-shrink: 0;
+    }
+    .dual-timer-track {
+      flex: 1;
+      height: 9px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      overflow: hidden;
+    }
+    .dual-timer-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #7dd3fc);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+      transition: width 0.08s linear;
+    }
+    #controls {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    #controls button {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px;
+      background: rgba(30,35,45,0.92);
+      color: #e6edf3;
+      cursor: pointer;
+    }
+    #controls button:hover {
+      background: rgba(50,58,75,0.95);
+    }
+    #controls button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      background: rgba(10,12,18,0.78);
+      backdrop-filter: blur(4px);
+    }
+    #overlay[hidden] { display: none; }
+    #homing-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 18%;
+      z-index: 4;
+      pointer-events: none;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(1.1rem, 5.5vw, 2.75rem);
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      padding: 0 12px;
+      visibility: hidden;
+    }
+    #homing-banner.visible {
+      visibility: visible;
+      animation: homing-pulse 0.18s steps(2, end) infinite;
+      color: #ff3355;
+      text-shadow:
+        0 0 12px rgba(255, 50, 80, 0.95),
+        0 0 28px rgba(255, 200, 60, 0.7),
+        0 2px 0 #1a0508;
+    }
+    @keyframes homing-pulse {
+      50% { color: #ffcc22; filter: brightness(1.35); }
+    }
+    #choco-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 28%;
+      z-index: 4;
+      pointer-events: none;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(1rem, 5vw, 2.5rem);
+      letter-spacing: 0.04em;
+      line-height: 1.15;
+      padding: 0 12px;
+      visibility: hidden;
+      text-transform: lowercase;
+    }
+    #choco-banner.visible {
+      visibility: visible;
+      animation: choco-flash 0.2s steps(2, end) infinite;
+      color: #d4a574;
+      text-shadow:
+        0 0 14px rgba(212, 165, 116, 0.95),
+        0 0 26px rgba(93, 64, 55, 0.85),
+        0 2px 0 #3e2723;
+    }
+    @keyframes choco-flash {
+      50% { color: #fff8e7; filter: brightness(1.4); }
+    }
+    #level-up-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 40%;
+      z-index: 5;
+      pointer-events: none;
+      text-align: center;
+      visibility: hidden;
+      padding: 0 16px;
+    }
+    #level-up-banner.visible {
+      visibility: visible;
+      animation: level-up-pop 0.35s ease-out;
+    }
+    #level-up-banner .level-up-inner {
+      display: inline-block;
+      padding: 14px 28px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(30, 58, 95, 0.92), rgba(18, 32, 52, 0.94));
+      border: 1px solid rgba(240, 180, 41, 0.45);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 24px rgba(240, 180, 41, 0.25);
+    }
+    #level-up-banner .level-up-title {
+      font-weight: 900;
+      font-size: clamp(1.35rem, 5.5vw, 2.4rem);
+      letter-spacing: 0.03em;
+      color: #f0b429;
+      text-shadow: 0 0 18px rgba(240, 180, 41, 0.65), 0 2px 0 #1a1204;
+    }
+    #level-up-banner .level-up-sub {
+      margin-top: 8px;
+      font-size: clamp(0.85rem, 2.8vw, 1.05rem);
+      font-weight: 600;
+      color: #c9d1d9;
+      line-height: 1.35;
+    }
+    @keyframes level-up-pop {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    #continue-banner {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 46%;
+      z-index: 5;
+      pointer-events: none;
+      text-align: center;
+      visibility: hidden;
+      padding: 0 16px;
+    }
+    #continue-banner.visible {
+      visibility: visible;
+      animation: level-up-pop 0.35s ease-out;
+    }
+    #continue-banner .continue-inner {
+      display: inline-block;
+      padding: 14px 28px;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(22, 78, 58, 0.94), rgba(12, 42, 38, 0.96));
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(52, 211, 153, 0.22);
+    }
+    #continue-banner .continue-title {
+      font-weight: 900;
+      font-size: clamp(1.2rem, 5vw, 2.2rem);
+      letter-spacing: 0.02em;
+      color: #6ee7b7;
+      text-shadow: 0 0 16px rgba(110, 231, 183, 0.55), 0 2px 0 #042f1a;
+    }
+    #continue-banner .continue-sub {
+      margin-top: 8px;
+      font-size: clamp(0.85rem, 2.8vw, 1.05rem);
+      font-weight: 600;
+      color: #d1fae5;
+      line-height: 1.35;
+    }
+    .panel {
+      max-width: 420px;
+      margin: 16px;
+      padding: 28px 32px;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #1a2230 0%, #121820 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      text-align: center;
+    }
+    .panel h1 {
+      margin: 0 0 12px;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #f0b429, #ff6b35, #f0b429);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .panel p {
+      margin: 0 0 20px;
+      line-height: 1.55;
+      font-size: 14px;
+      color: #b1bac4;
+    }
+    .panel kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #f0b429;
+    }
+    #btn-start,
+    #btn-resume {
+      font: inherit;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      color: #0d1117;
+      background: linear-gradient(180deg, #f0d060, #f0b429);
+      box-shadow: 0 4px 14px rgba(240, 180, 41, 0.35);
+    }
+    #btn-start:hover,
+    #btn-resume:hover {
+      filter: brightness(1.06);
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="stat">Score: <span id="score">0</span></div>
+    <div class="stat">Level: <span id="level">1</span></div>
+    <div class="stat">Continues: <span id="continues">2</span></div>
+    <div class="stat">Speed: <span id="speed-pct">100%</span></div>
+    <div class="stat buff" id="buff-wrap" hidden><span id="buff-line"></span></div>
+    <div id="dual-timer-row" class="dual-timer-row" hidden>
+      <span id="dual-timer-label" class="dual-timer-label">Dual</span>
+      <div class="dual-timer-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+        <div id="dual-timer-fill" class="dual-timer-fill"></div>
+      </div>
+    </div>
+    <div id="controls">
+      <button type="button" id="btn-pause" disabled>Pause</button>
+      <button type="button" id="btn-mute" aria-pressed="false">Mute</button>
+    </div>
+  </div>
+  <canvas id="game" aria-label="Raining Tacos game"></canvas>
+  <div id="homing-banner" aria-hidden="true">OMG Homing Taco</div>
+  <div id="choco-banner" aria-hidden="true">choco taco</div>
+  <div id="level-up-banner" aria-hidden="true">
+    <div class="level-up-inner">
+      <div id="level-up-title" class="level-up-title"></div>
+      <div id="level-up-sub" class="level-up-sub"></div>
+    </div>
+  </div>
+  <div id="continue-banner" aria-hidden="true">
+    <div class="continue-inner">
+      <div id="continue-title" class="continue-title"></div>
+      <div id="continue-sub" class="continue-sub"></div>
+    </div>
+  </div>
+  <div id="overlay">
+    <div class="panel">
+      <h1 id="overlay-title">Raining Tacos</h1>
+      <button type="button" id="btn-start">Play</button>
+      <button type="button" id="btn-resume" hidden>Resume</button>
+      <p id="overlay-text"></p>
+      <div id="overlay-lb" class="overlay-lb cyber">
+        <h3>
+          <span id="totalGames">Games played: 0</span>
+          <span class="muted" id="activePlayers"></span>
+        </h3>
+        <h4>Top 5 today</h4>
+        <div class="leaderboard" id="dailyLeaderboard">
+          <div class="muted">Loading…</div>
+        </div>
+        <h4>Last 5 games</h4>
+        <div class="leaderboard" id="recentGames">
+          <div class="muted">Loading…</div>
+        </div>
+        <h4>Global leaderboard</h4>
+        <div class="leaderboard" id="leaderboard">
+          <div class="muted">Loading…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="game.js"></script>
+</body>
+</html>
